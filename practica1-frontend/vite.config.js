@@ -10,9 +10,16 @@ export default defineConfig({
     vue(),
     vueDevTools(),
   ],
+
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))
     },
   },
+
+  // 👇 Configuración para Vitest
+  test: {
+    environment: 'jsdom',
+    globals: true,
+  }
 })

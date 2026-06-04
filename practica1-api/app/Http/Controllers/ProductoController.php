@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Producto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Gate; // 🌟 IMPORTANTE: Añadimos la fachada Gate para los permisos
 use App\Http\Resources\ProductoResource;
 
 // 🆕 Requests
@@ -46,7 +47,8 @@ class ProductoController extends Controller
      */
     public function store(StoreProductoRequest $request)
     {
-        $this->authorize('create', Producto::class);
+        // 🌟 CORRECCIÓN: Usamos Gate::authorize en vez de $this->authorize
+        Gate::authorize('create', Producto::class);
 
         $data = $request->validated();
 
@@ -101,7 +103,8 @@ class ProductoController extends Controller
      */
     public function destroy(Producto $producto)
     {
-        $this->authorize('delete', $producto);
+        // 🌟 CORRECCIÓN: Usamos Gate::authorize en vez de $this->authorize
+        Gate::authorize('delete', $producto);
 
         if ($producto->imagen && Storage::disk('public')->exists($producto->imagen)) {
             Storage::disk('public')->delete($producto->imagen);
