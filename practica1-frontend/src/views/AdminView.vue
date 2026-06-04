@@ -1,210 +1,200 @@
 <template>
   <div class="admin-container">
-    <h2>🛠️ Panel de Administración (Catálogo de Papelería)</h2>
+    <h2>Gestión de Inventario (Papelería)</h2>
 
-    <!-- Alertas con autocierre -->
-    <div v-if="alert.message" :class="['alert', alert.type]">
-      {{ alert.message }}
-    </div>
+    <form @submit.prevent="onSubmit" class="formulario-card" enctype="multipart/form-data">
 
-    <!-- Formulario de Alta -->
-    <div class="card-form">
-      <h3>Agregar Nuevo Producto</h3>
+      <!-- Nombre -->
+      <InputField
+        label="Nombre del Artículo:"
+        name="nombre"
+        v-model="nombre"
+        :error="errors.nombre || erroresServidor.nombre?.[0]"
+        placeholder="Ej. Cuaderno Profesional Scribe"
+      />
 
-      <form @submit.prevent="guardarProducto">
+      <!-- Precio -->
+      <InputField
+        label="Precio Unitario ($):"
+        name="precio"
+        type="number"
+        v-model="precio"
+        :error="errors.precio || erroresServidor.precio?.[0]"
+        placeholder="0.00"
+      />
 
-        <div class="form-group">
-          <label>Nombre del Artículo:</label>
-          <input v-model="form.nombre" type="text" placeholder="Ej. Cuaderno Scribe Italiano" />
-        </div>
+      <!-- Stock -->
+      <InputField
+        label="Stock en Almacén:"
+        name="stock"
+        type="number"
+        v-model="stock"
+        :error="errors.stock || erroresServidor.stock?.[0]"
+        placeholder="0"
+      />
 
-        <div class="form-group">
-          <label>Precio ($):</label>
-          <input v-model.number="form.precio" type="number" step="0.01" placeholder="Ej. 24.50" />
-        </div>
+      <!-- Categoría -->
+      <InputField
+        label="Categoría del Artículo:"
+        name="categoria_id"
+        type="select"
+        v-model="categoria_id"
+        :error="erroresServidor.categoria_id?.[0]"
+      >
+        <option value="">Sin categoría asignada</option>
+        <option v-for="cat in categorias" :key="cat.id" :value="cat.id">
+          {{ cat.nombre }}
+        </option>
+      </InputField>
 
-        <div class="form-group">
-          <label>Descripción:</label>
-          <textarea v-model="form.descripcion" placeholder="Detalles del artículo..."></textarea>
-        </div>
+      <!-- Descripción -->
+      <div class="campo-container">
+        <label>Descripción Breve:</label>
+        <textarea
+          v-model="descripcion"
+          placeholder="Detalles del producto..."
+          :class="{ 'has-error': errors.descripcion }"
+        ></textarea>
 
-        <!-- 🆕 CATEGORÍA -->
-        <div class="form-group">
-          <label>Categoría del Artículo:</label>
-          <select v-model="form.categoria_id">
-            <option value="">Sin categoría asignada</option>
-            <option v-for="cat in categorias" :key="cat.id" :value="cat.id">
-              {{ cat.nombre }}
-            </option>
-          </select>
-        </div>
+        <span class="error-msg" v-if="errors.descripcion">
+          {{ errors.descripcion }}
+        </span>
+      </div>
 
-        <!-- Imagen -->
-        <div class="form-group">
-          <label>Imagen del Producto:</label>
-          <input type="file" accept="image/*" @change="onImageChange" />
+      <!-- Imagen -->
+      <div class="campo-container">
+        <label>Fotografía del Producto:</label>
+        <input type="file" @change="manejarImagen" accept="image/*" />
 
-          <div v-if="preview" class="image-preview">
-            <p>Vista previa:</p>
-            <img :src="preview" alt="Preview" />
-          </div>
-        </div>
+        <span class="error-msg" v-if="erroresServidor.imagen">
+          {{ erroresServidor.imagen[0] }}
+        </span>
+      </div>
 
-        <!-- 🔐 BOTÓN CON PERMISOS -->
-        <button
-          type="submit"
-          :disabled="loading"
-          class="btn-submit"
-          v-can="'crear'"
-        >
-          <span v-if="loading">Guardando artículo... ⏳</span>
-          <span v-else>Guardar Producto 💾</span>
-        </button>
+      <!-- BOTÓN -->
+      <button type="submit" class="btn-submit">
+        Guardar Artículo 💾
+      </button>
 
-      </form>
-    </div>
+    </form>
   </div>
 </template>
 
 <script setup>
-import { reactive, ref, onMounted } from 'vue'
+import { ref, onMounted } from 'vue'
+import { useForm, useField } from 'vee-validate'
 import axios from 'axios'
 
+import { productoSchema } from '../schemas/productoSchema'
+import InputField from '../components/InputField.vue'
+
 /* =========================
-   REACTIVOS
+   ESTADO
 ========================= */
 const categorias = ref([])
-
-const form = reactive({
-  nombre: '',
-  precio: '',
-  descripcion: '',
-  categoria_id: ''
-})
-
-const imagen = ref(null)
-const preview = ref(null)
-const loading = ref(false)
-const alert = reactive({ message: '', type: '' })
+const erroresServidor = ref({})
+const archivoImagen = ref(null)
 
 /* =========================
-   CARGAR CATEGORÍAS
+   VEEVALIDATE
+========================= */
+const { handleSubmit, errors, resetForm } = useForm({
+  validationSchema: productoSchema
+})
+
+const { value: nombre } = useField('nombre')
+const { value: precio } = useField('precio')
+const { value: stock } = useField('stock')
+const { value: descripcion } = useField('descripcion')
+const { value: categoria_id } = useField('categoria_id')
+
+/* =========================
+   CATEGORÍAS
 ========================= */
 onMounted(async () => {
   try {
     const res = await axios.get('/categorias')
     categorias.value = res.data.data || res.data
-  } catch (error) {
-    console.error('Error cargando categorías:', error)
+  } catch (err) {
+    console.error(err)
   }
 })
 
 /* =========================
    IMAGEN
 ========================= */
-const onImageChange = (e) => {
-  const file = e.target.files[0]
-  if (!file) return
-  imagen.value = file
-  preview.value = URL.createObjectURL(file)
+const manejarImagen = (e) => {
+  archivoImagen.value = e.target.files[0]
 }
 
 /* =========================
-   ALERTAS
+   SUBMIT
 ========================= */
-const triggerAlert = (msg, type) => {
-  alert.message = msg
-  alert.type = type
-  setTimeout(() => {
-    alert.message = ''
-  }, 4000)
-}
+const onSubmit = handleSubmit(async (values) => {
 
-/* =========================
-   GUARDAR PRODUCTO
-========================= */
-const guardarProducto = async () => {
-
-  if (!form.nombre.trim() || !form.precio) {
-    triggerAlert('Por favor, rellene los campos obligatorios (Nombre y Precio).', 'error')
-    return
-  }
-
-  loading.value = true
+  erroresServidor.value = {}
 
   const fd = new FormData()
-  fd.append('nombre', form.nombre)
-  fd.append('precio', form.precio)
-  fd.append('descripcion', form.descripcion)
-  fd.append('categoria_id', form.categoria_id)
 
-  if (imagen.value) {
-    fd.append('imagen', imagen.value)
+  fd.append('nombre', values.nombre)
+  fd.append('precio', values.precio)
+  fd.append('stock', values.stock)
+  fd.append('descripcion', values.descripcion || '')
+
+  if (values.categoria_id) {
+    fd.append('categoria_id', values.categoria_id)
+  }
+
+  if (archivoImagen.value) {
+    fd.append('imagen', archivoImagen.value)
   }
 
   try {
-    await axios.post('/productos', fd, {
-      headers: { 'Content-Type': 'multipart/form-data' }
-    })
+    await axios.post('/productos', fd)
 
-    triggerAlert('¡Artículo de papelería guardado exitosamente!', 'success')
+    alert('¡Artículo guardado e indexado con éxito!')
 
-    // reset form
-    form.nombre = ''
-    form.precio = ''
-    form.descripcion = ''
-    form.categoria_id = ''
+    resetForm()
+    archivoImagen.value = null
 
-    imagen.value = null
-    preview.value = null
-
-  } catch (error) {
-    console.error(error)
-    triggerAlert('Hubo un fallo al intentar subir el producto al servidor.', 'error')
-  } finally {
-    loading.value = false
+  } catch (err) {
+    if (err.response?.status === 422) {
+      erroresServidor.value = err.response.data.errors
+    } else {
+      console.error(err)
+    }
   }
-}
+})
 </script>
 
 <style scoped>
 .admin-container {
   max-width: 600px;
-  margin: 30px auto;
+  margin: 40px auto;
   font-family: sans-serif;
-  padding: 0 15px;
+  text-align: center;
 }
 
-.card-form {
-  background: #fdfdfd;
-  border: 1px solid #e3e3e3;
-  padding: 25px;
+.formulario-card {
+  background: #ffffff;
+  padding: 30px;
   border-radius: 8px;
-  box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  border: 1px solid #e9ecef;
 }
 
-.form-group {
-  margin-bottom: 15px;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.form-group input,
-.form-group textarea,
-.form-group select {
+textarea {
   padding: 10px;
-  border: 1px solid #ccc;
+  border: 1px solid #ced4da;
   border-radius: 4px;
   font-size: 1rem;
+  min-height: 80px;
+  resize: vertical;
 }
 
-.image-preview img {
-  max-width: 100%;
-  max-height: 150px;
-  border-radius: 6px;
-  margin-top: 5px;
-  border: 1px solid #ddd;
+textarea.has-error {
+  border-color: #dc3545;
+  background-color: #fff8f8;
 }
 
 .btn-submit {
@@ -212,35 +202,38 @@ const guardarProducto = async () => {
   color: white;
   border: none;
   padding: 12px;
-  font-size: 1rem;
-  font-weight: bold;
-  border-radius: 4px;
-  cursor: pointer;
   width: 100%;
-}
-
-.btn-submit:disabled {
-  background: #a0c4ff;
-  cursor: not-allowed;
-}
-
-.alert {
-  padding: 12px;
-  margin-bottom: 15px;
   border-radius: 4px;
+  font-size: 1.1rem;
   font-weight: bold;
-  text-align: center;
+  cursor: pointer;
+  margin-top: 15px;
+  transition: background 0.2s;
 }
 
-.alert.success {
-  background: #d4edda;
-  color: #155724;
-  border: 1px solid #c3e6cb;
+.btn-submit:hover {
+  background: #0056b3;
 }
 
-.alert.error {
-  background: #f8d7da;
-  color: #721c24;
-  border: 1px solid #f5c6cb;
+.error-msg {
+  color: #dc3545;
+  font-size: 0.8rem;
+  font-weight: bold;
+  text-align: left;
+  margin-top: 2px;
+}
+
+.campo-container {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+  text-align: left;
+}
+
+.campo-container label {
+  font-size: 0.9rem;
+  font-weight: bold;
+  color: #343a40;
 }
 </style>

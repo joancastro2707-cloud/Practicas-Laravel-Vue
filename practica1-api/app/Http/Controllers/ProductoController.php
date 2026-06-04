@@ -7,6 +7,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use App\Http\Resources\ProductoResource;
 
+// 🆕 Requests
+use App\Http\Requests\StoreProductoRequest;
+use App\Http\Requests\UpdateProductoRequest;
+
 class ProductoController extends Controller
 {
     /**
@@ -38,23 +42,13 @@ class ProductoController extends Controller
     }
 
     /**
-     * 💾 STORE (CON POLICY)
+     * 💾 STORE (con FormRequest + Policy)
      */
-    public function store(Request $request)
+    public function store(StoreProductoRequest $request)
     {
-        // 🔐 autorización
         $this->authorize('create', Producto::class);
 
-        $request->validate([
-            'nombre'      => 'required|string|max:255',
-            'precio'      => 'required|numeric|min:0',
-            'descripcion' => 'nullable|string',
-            'stock'       => 'nullable|integer|min:0',
-            'imagen'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'categoria_id'=> 'nullable|exists:categorias,id'
-        ]);
-
-        $data = $request->except('imagen');
+        $data = $request->validated();
 
         if ($request->hasFile('imagen')) {
             $data['imagen'] = $request->file('imagen')->store('productos', 'public');
@@ -82,28 +76,11 @@ class ProductoController extends Controller
     }
 
     /**
-     * ✏️ UPDATE
+     * ✏️ UPDATE (con FormRequest)
      */
-    public function update(Request $request, string $id)
+    public function update(UpdateProductoRequest $request, Producto $producto)
     {
-        $producto = Producto::find($id);
-
-        if (!$producto) {
-            return response()->json([
-                'message' => 'Producto no encontrado'
-            ], 404);
-        }
-
-        $request->validate([
-            'nombre'      => 'required|string|max:255',
-            'precio'      => 'required|numeric|min:0',
-            'descripcion' => 'nullable|string',
-            'stock'       => 'nullable|integer|min:0',
-            'imagen'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'categoria_id'=> 'nullable|exists:categorias,id'
-        ]);
-
-        $data = $request->except('imagen');
+        $data = $request->validated();
 
         if ($request->hasFile('imagen')) {
 
@@ -120,11 +97,10 @@ class ProductoController extends Controller
     }
 
     /**
-     * 🗑 DELETE (CON POLICY)
+     * 🗑 DELETE (con Policy)
      */
     public function destroy(Producto $producto)
     {
-        // 🔐 autorización
         $this->authorize('delete', $producto);
 
         if ($producto->imagen && Storage::disk('public')->exists($producto->imagen)) {
