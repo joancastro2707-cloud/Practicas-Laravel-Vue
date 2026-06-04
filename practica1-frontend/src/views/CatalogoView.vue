@@ -2,8 +2,9 @@
   <div class="container">
     <div class="header-catalogo">
       <router-link to="/" class="back-link">← Volver al Inicio</router-link>
-      <CartIcon /> </div>
-    
+      <CartIcon />
+    </div>
+
     <h2>Nuestro Catálogo</h2>
 
     <div class="search-box">
@@ -11,12 +12,21 @@
     </div>
 
     <div v-if="loading">Cargando catálogo de productos...</div>
-    
+
     <div class="grid" v-else-if="productosFiltrados.length > 0">
       <div v-for="prod in productosFiltrados" :key="prod.id" class="card-producto">
+        
+        <!-- Img dinámica con fallback -->
+        <img 
+          :src="prod.imagen_url || 'https://placehold.co/300x200?text=Papeleria'" 
+          :alt="prod.nombre" 
+          class="producto-imagen"
+          @error="e => e.target.src = 'https://placehold.co/300x200?text=Papeleria'"
+        />
+
         <h3>{{ prod.nombre }}</h3>
         <p>{{ prod.descripcion || 'Sin descripción disponible.' }}</p>
-        
+
         <div class="footer-card">
           <span class="precio">${{ prod.precio }}</span>
           <router-link :to="'/catalogo/' + prod.id" class="btn-detalle">Ver Detalle</router-link>
@@ -84,4 +94,12 @@ const productosFiltrados = computed(() => {
 .btn-carrito { background: #28a745; color: white; border: none; padding: 10px; border-radius: 5px; font-weight: bold; cursor: pointer; width: 100%; transition: background 0.2s; }
 .btn-carrito:hover { background: #218838; }
 .no-results { text-align: center; margin-top: 30px; color: #6c757d; font-style: italic; }
+
+.producto-imagen {
+  width: 100%;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 6px 6px 0 0;
+  margin-bottom: 10px;
+}
 </style>
