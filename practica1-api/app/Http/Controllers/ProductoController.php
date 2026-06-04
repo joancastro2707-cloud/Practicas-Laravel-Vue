@@ -10,7 +10,7 @@ use App\Http\Resources\ProductoResource;
 class ProductoController extends Controller
 {
     /**
-     * 🔍 LISTADO CON FILTROS, SCOPES Y PAGINACIÓN
+     * 🔍 LISTADO
      */
     public function index(Request $request)
     {
@@ -19,7 +19,6 @@ class ProductoController extends Controller
             ->deCategoria($request->categoria_id)
             ->rangoPrecio($request->precio_min, $request->precio_max);
 
-        // 📊 Orden dinámico
         $orden = $request->get('orden', 'nombre');
         $direccion = 'asc';
 
@@ -39,10 +38,13 @@ class ProductoController extends Controller
     }
 
     /**
-     * 💾 STORE
+     * 💾 STORE (CON POLICY)
      */
     public function store(Request $request)
     {
+        // 🔐 autorización
+        $this->authorize('create', Producto::class);
+
         $request->validate([
             'nombre'      => 'required|string|max:255',
             'precio'      => 'required|numeric|min:0',
@@ -118,17 +120,12 @@ class ProductoController extends Controller
     }
 
     /**
-     * 🗑 DELETE
+     * 🗑 DELETE (CON POLICY)
      */
-    public function destroy(string $id)
+    public function destroy(Producto $producto)
     {
-        $producto = Producto::find($id);
-
-        if (!$producto) {
-            return response()->json([
-                'message' => 'Producto no encontrado'
-            ], 404);
-        }
+        // 🔐 autorización
+        $this->authorize('delete', $producto);
 
         if ($producto->imagen && Storage::disk('public')->exists($producto->imagen)) {
             Storage::disk('public')->delete($producto->imagen);
@@ -136,8 +133,6 @@ class ProductoController extends Controller
 
         $producto->delete();
 
-        return response()->json([
-            'message' => 'Producto eliminado correctamente'
-        ], 200);
+        return response()->noContent();
     }
 }

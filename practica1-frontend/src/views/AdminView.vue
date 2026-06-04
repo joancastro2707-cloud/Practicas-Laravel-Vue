@@ -1,7 +1,7 @@
 <template>
   <div class="admin-container">
     <h2>🛠️ Panel de Administración (Catálogo de Papelería)</h2>
-    
+
     <!-- Alertas con autocierre -->
     <div v-if="alert.message" :class="['alert', alert.type]">
       {{ alert.message }}
@@ -28,7 +28,7 @@
           <textarea v-model="form.descripcion" placeholder="Detalles del artículo..."></textarea>
         </div>
 
-        <!-- 🆕 SELECTOR DE CATEGORÍAS -->
+        <!-- 🆕 CATEGORÍA -->
         <div class="form-group">
           <label>Categoría del Artículo:</label>
           <select v-model="form.categoria_id">
@@ -50,10 +50,17 @@
           </div>
         </div>
 
-        <button type="submit" :disabled="loading" class="btn-submit">
+        <!-- 🔐 BOTÓN CON PERMISOS -->
+        <button
+          type="submit"
+          :disabled="loading"
+          class="btn-submit"
+          v-can="'crear'"
+        >
           <span v-if="loading">Guardando artículo... ⏳</span>
           <span v-else>Guardar Producto 💾</span>
         </button>
+
       </form>
     </div>
   </div>
@@ -64,7 +71,7 @@ import { reactive, ref, onMounted } from 'vue'
 import axios from 'axios'
 
 /* =========================
-   VARIABLES REACTIVAS
+   REACTIVOS
 ========================= */
 const categorias = ref([])
 
@@ -108,7 +115,9 @@ const onImageChange = (e) => {
 const triggerAlert = (msg, type) => {
   alert.message = msg
   alert.type = type
-  setTimeout(() => { alert.message = '' }, 4000)
+  setTimeout(() => {
+    alert.message = ''
+  }, 4000)
 }
 
 /* =========================
@@ -127,8 +136,6 @@ const guardarProducto = async () => {
   fd.append('nombre', form.nombre)
   fd.append('precio', form.precio)
   fd.append('descripcion', form.descripcion)
-
-  // 🆕 categoría
   fd.append('categoria_id', form.categoria_id)
 
   if (imagen.value) {
@@ -161,19 +168,79 @@ const guardarProducto = async () => {
 </script>
 
 <style scoped>
-.admin-container { max-width: 600px; margin: 30px auto; font-family: sans-serif; padding: 0 15px; }
-.card-form { background: #fdfdfd; border: 1px solid #e3e3e3; padding: 25px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
-.form-group { margin-bottom: 15px; display: flex; flex-direction: column; gap: 5px; }
-.form-group input, .form-group textarea, .form-group select {
+.admin-container {
+  max-width: 600px;
+  margin: 30px auto;
+  font-family: sans-serif;
+  padding: 0 15px;
+}
+
+.card-form {
+  background: #fdfdfd;
+  border: 1px solid #e3e3e3;
+  padding: 25px;
+  border-radius: 8px;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+}
+
+.form-group {
+  margin-bottom: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.form-group input,
+.form-group textarea,
+.form-group select {
   padding: 10px;
   border: 1px solid #ccc;
   border-radius: 4px;
   font-size: 1rem;
 }
-.image-preview img { max-width: 100%; max-height: 150px; border-radius: 6px; margin-top: 5px; border: 1px solid #ddd; }
-.btn-submit { background: #007bff; color: white; border: none; padding: 12px; font-size: 1rem; font-weight: bold; border-radius: 4px; cursor: pointer; width: 100%; }
-.btn-submit:disabled { background: #a0c4ff; cursor: not-allowed; }
-.alert { padding: 12px; margin-bottom: 15px; border-radius: 4px; font-weight: bold; text-align: center; }
-.alert.success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
-.alert.error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+
+.image-preview img {
+  max-width: 100%;
+  max-height: 150px;
+  border-radius: 6px;
+  margin-top: 5px;
+  border: 1px solid #ddd;
+}
+
+.btn-submit {
+  background: #007bff;
+  color: white;
+  border: none;
+  padding: 12px;
+  font-size: 1rem;
+  font-weight: bold;
+  border-radius: 4px;
+  cursor: pointer;
+  width: 100%;
+}
+
+.btn-submit:disabled {
+  background: #a0c4ff;
+  cursor: not-allowed;
+}
+
+.alert {
+  padding: 12px;
+  margin-bottom: 15px;
+  border-radius: 4px;
+  font-weight: bold;
+  text-align: center;
+}
+
+.alert.success {
+  background: #d4edda;
+  color: #155724;
+  border: 1px solid #c3e6cb;
+}
+
+.alert.error {
+  background: #f8d7da;
+  color: #721c24;
+  border: 1px solid #f5c6cb;
+}
 </style>

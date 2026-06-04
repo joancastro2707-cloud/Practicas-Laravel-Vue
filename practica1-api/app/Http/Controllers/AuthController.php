@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Gate;
 
 class AuthController extends Controller
 {
@@ -56,14 +57,30 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
-        // Revoca el token con el que el usuario se autenticó actual
         $request->user()->currentAccessToken()->delete();
 
         return response()->json(null, 204);
     }
 
+    /**
+     * 👤 PERFIL + PERMISOS PARA VUE
+     */
     public function me(Request $request)
     {
-        return response()->json($request->user(), 200);
+        $user = $request->user();
+
+        return response()->json([
+            'id'    => $user->id,
+            'name'  => $user->name,
+            'email' => $user->email,
+            'rol'   => $user->rol,
+
+            // 🔐 permisos para frontend (Vue)
+            'permisos' => [
+                'crear'    => Gate::allows('crear-producto'),
+                'editar'   => Gate::allows('editar-producto'),
+                'eliminar' => Gate::allows('eliminar-producto'),
+            ],
+        ]);
     }
 }

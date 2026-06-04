@@ -43,10 +43,20 @@
                 </router-link>
               </div>
 
+              <!-- 🛒 carrito -->
               <button class="btn-carrito" @click="carrito.agregar(prod)">
                 {{ carrito.cantidadDeProducto(prod.id) > 0
                   ? `En carrito (${carrito.cantidadDeProducto(prod.id)}) ➕`
                   : 'Agregar al carrito 🛒' }}
+              </button>
+
+              <!-- 🗑️ BOTÓN PROTEGIDO POR PERMISOS -->
+              <button
+                v-can="'eliminar'"
+                @click="eliminarProducto(prod.id)"
+                class="btn-danger"
+              >
+                Eliminar Registro 🗑️
               </button>
 
             </div>
@@ -118,6 +128,18 @@ const cargarProductos = async () => {
 }
 
 /* =========================
+   ELIMINAR PRODUCTO
+========================= */
+const eliminarProducto = async (id) => {
+  try {
+    await axios.delete(`/productos/${id}`)
+    resultado.value.data = resultado.value.data.filter(p => p.id !== id)
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+/* =========================
    PAGINACIÓN
 ========================= */
 const cambiarPagina = (nuevaPagina) => {
@@ -168,13 +190,11 @@ watch(() => route.query, () => {
   margin-top: 20px;
 }
 
-/* 🧭 filtros */
 .col-filtros {
   width: 25%;
   min-width: 260px;
 }
 
-/* 📦 productos */
 .col-productos {
   width: 75%;
 }
@@ -226,6 +246,17 @@ watch(() => route.query, () => {
 
 .btn-carrito {
   background: #28a745;
+  color: white;
+  border: none;
+  padding: 8px;
+  border-radius: 4px;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.btn-danger {
+  margin-top: 6px;
+  background: #dc3545;
   color: white;
   border: none;
   padding: 8px;
