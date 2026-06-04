@@ -7,6 +7,7 @@ import ProductoDetalle from '../views/ProductoDetalle.vue'
 import LoginView from '../views/LoginView.vue'
 import RegisterView from '../views/RegisterView.vue'
 import NotFound from '../views/NotFound.vue'
+import CartView from '../views/CartView.vue' // ← Nueva importación
 
 import AdminLayout from '../layouts/AdminLayout.vue'
 import Dashboard from '../views/admin/Dashboard.vue'
@@ -16,6 +17,10 @@ const routes = [
     { path: '/', name: 'home', component: HomeView },
     { path: '/catalogo', name: 'catalogo', component: CatalogoView },
     { path: '/catalogo/:id', name: 'detalle', component: ProductoDetalle, props: true },
+
+    // Nueva ruta del carrito
+    { path: '/carrito', name: 'carrito', component: CartView },
+
     { path: '/login', name: 'login', component: LoginView, meta: { requiresGuest: true } },
     { path: '/register', name: 'register', component: RegisterView, meta: { requiresGuest: true } },
     
