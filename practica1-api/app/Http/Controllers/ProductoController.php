@@ -2,79 +2,142 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Producto; // Importamos el modelo para que no marque error
+use App\Models\Producto;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use App\Http\Resources\ProductoResource;
 
 class ProductoController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * 🔍 LISTADO CON FILTROS, SCOPES Y PAGINACIÓN
      */
-    public function index()
+    public function index(Request $request)
     {
-        // 🛍️ Trae todos los productos de la base de datos y los devuelve como JSON
-        return response()->json(Producto::all(), 200);
+        $productos = Producto::with('categoria')
+            ->buscar($request->busqueda)
+            ->deCategoria($request->categoria_id)
+            ->rangoPrecio($request->precio_min, $request->precio_max);
+
+        // 📊 Orden dinámico
+        $orden = $request->get('orden', 'nombre');
+        $direccion = 'asc';
+
+        if ($orden === 'precio_menor') {
+            $orden = 'precio';
+            $direccion = 'asc';
+        } elseif ($orden === 'precio_mayor') {
+            $orden = 'precio';
+            $direccion = 'desc';
+        }
+
+        $resultado = $productos
+            ->orderBy($orden, $direccion)
+            ->paginate($request->get('por_pagina', 15));
+
+        return ProductoResource::collection($resultado);
     }
 
     /**
-     * Store a newly created resource in storage.
+     * 💾 STORE
      */
     public function store(Request $request)
     {
-        // Validación para el panel de administración
         $request->validate([
-            'nombre' => 'required|string|max:255',
-            'precio' => 'required|numeric|min:0',
-            'stock' => 'required|integer|min:0',
+            'nombre'      => 'required|string|max:255',
+            'precio'      => 'required|numeric|min:0',
+            'descripcion' => 'nullable|string',
+            'stock'       => 'nullable|integer|min:0',
+            'imagen'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'categoria_id'=> 'nullable|exists:categorias,id'
         ]);
 
-        $producto = Producto::create($request->all());
-        return response()->json($producto, 201);
+        $data = $request->except('imagen');
+
+        if ($request->hasFile('imagen')) {
+            $data['imagen'] = $request->file('imagen')->store('productos', 'public');
+        }
+
+        $producto = Producto::create($data);
+
+        return new ProductoResource($producto->load('categoria'));
     }
 
     /**
-     * Display the specified resource.
+     * 👁 SHOW
      */
     public function show(string $id)
     {
-        $producto = Producto::find($id);
+        $producto = Producto::with('categoria')->find($id);
+
         if (!$producto) {
-            return response()->json(['message' => 'Producto no encontrado'], 404);
+            return response()->json([
+                'message' => 'Producto no encontrado'
+            ], 404);
         }
-        return response()->json($producto, 200);
+
+        return new ProductoResource($producto);
     }
 
     /**
-     * Update the specified resource in storage.
+     * ✏️ UPDATE
      */
     public function update(Request $request, string $id)
     {
         $producto = Producto::find($id);
+
         if (!$producto) {
-            return response()->json(['message' => 'Producto no encontrado'], 404);
+            return response()->json([
+                'message' => 'Producto no encontrado'
+            ], 404);
         }
 
         $request->validate([
-            'nombre' => 'required|string|max:255',
-            'precio' => 'required|numeric|min:0',
-            'stock' => 'required|integer|min:0',
+            'nombre'      => 'required|string|max:255',
+            'precio'      => 'required|numeric|min:0',
+            'descripcion' => 'nullable|string',
+            'stock'       => 'nullable|integer|min:0',
+            'imagen'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'categoria_id'=> 'nullable|exists:categorias,id'
         ]);
 
-        $producto->update($request->all());
-        return response()->json($producto, 200);
+        $data = $request->except('imagen');
+
+        if ($request->hasFile('imagen')) {
+
+            if ($producto->imagen && Storage::disk('public')->exists($producto->imagen)) {
+                Storage::disk('public')->delete($producto->imagen);
+            }
+
+            $data['imagen'] = $request->file('imagen')->store('productos', 'public');
+        }
+
+        $producto->update($data);
+
+        return new ProductoResource($producto->load('categoria'));
     }
 
     /**
-     * Remove the specified resource from storage.
+     * 🗑 DELETE
      */
     public function destroy(string $id)
     {
         $producto = Producto::find($id);
+
         if (!$producto) {
-            return response()->json(['message' => 'Producto no encontrado'], 404);
+            return response()->json([
+                'message' => 'Producto no encontrado'
+            ], 404);
+        }
+
+        if ($producto->imagen && Storage::disk('public')->exists($producto->imagen)) {
+            Storage::disk('public')->delete($producto->imagen);
         }
 
         $producto->delete();
-        return response()->json(['message' => 'Producto eliminado correctamente'], 200);
+
+        return response()->json([
+            'message' => 'Producto eliminado correctamente'
+        ], 200);
     }
 }

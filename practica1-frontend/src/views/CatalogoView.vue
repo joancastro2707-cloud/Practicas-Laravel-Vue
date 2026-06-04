@@ -1,216 +1,244 @@
 <template>
-  <div class="container">
+  <div class="container-full">
+
     <div class="header-catalogo">
       <router-link to="/" class="back-link">← Volver al Inicio</router-link>
       <CartIcon />
     </div>
-    
-    <h2>Nuestro Catálogo de Papelería</h2>
 
-    <!-- 🧭 Tabs de categorías -->
-    <div class="tabs-container">
-      <button 
-        :class="['tab-btn', { active: !categoriaActiva }]" 
-        @click="cargarTodosLosProductos"
-      >
-        🌟 Todos los Artículos
-      </button>
+    <h2>Catálogo de Productos con Paginación Inteligente</h2>
 
-      <button 
-        v-for="cat in categorias" 
-        :key="cat.id"
-        :class="['tab-btn', { active: categoriaActiva?.id === cat.id }]"
-        @click="filtrarPorCategoria(cat)"
-      >
-        📁 {{ cat.nombre }}
-      </button>
-    </div>
+    <div class="layout-catalogo">
 
-    <div v-if="loading" class="spinner">
-      Cargando catálogo... ⏳
-    </div>
+      <!-- 🔍 FILTROS -->
+      <aside class="col-filtros">
+        <FiltrosPanel :filtros="filtros" />
+      </aside>
 
-    <div class="grid" v-else-if="productos.length > 0">
-      <div v-for="prod in productos" :key="prod.id" class="card-producto">
-        
-        <img 
-          :src="prod.imagen_url || 'https://placehold.co/300x200?text=Papeleria'" 
-          :alt="prod.nombre" 
-          class="producto-imagen"
-        />
+      <!-- 📦 PRODUCTOS -->
+      <main class="col-productos">
 
-        <h3>{{ prod.nombre }}</h3>
-        <p>{{ prod.descripcion || 'Sin descripción disponible.' }}</p>
-
-        <div class="footer-card">
-          <span class="precio">${{ prod.precio }}</span>
-          <router-link :to="'/catalogo/' + prod.id" class="btn-detalle">
-            Ver Detalle
-          </router-link>
+        <div v-if="cargando" class="loading">
+          Buscando en la base de datos... ⏳
         </div>
 
-        <button class="btn-carrito" @click="carrito.agregar(prod)">
-          <template v-if="carrito.cantidadDeProducto(prod.id) > 0">
-            En carrito ({{ carrito.cantidadDeProducto(prod.id) }}) ➕
-          </template>
-          <template v-else>
-            Agregar al carrito 🛒
-          </template>
-        </button>
-      </div>
-    </div>
+        <div v-else-if="resultado.data.length > 0">
 
-    <div v-else class="no-results">
-      No hay productos disponibles en esta categoría actualmente.
+          <div class="grid-productos">
+            <div v-for="prod in resultado.data" :key="prod.id" class="card-producto">
+
+              <img
+                :src="prod.imagen_url || 'https://placehold.co/300x200?text=Papeleria'"
+                :alt="prod.nombre"
+                class="producto-imagen"
+              />
+
+              <h3>{{ prod.nombre }}</h3>
+              <p>{{ prod.descripcion || 'Sin descripción disponible.' }}</p>
+
+              <div class="footer-card">
+                <span class="precio">${{ prod.precio }}</span>
+                <router-link :to="'/catalogo/' + prod.id" class="btn-detalle">
+                  Ver Detalle
+                </router-link>
+              </div>
+
+              <button class="btn-carrito" @click="carrito.agregar(prod)">
+                {{ carrito.cantidadDeProducto(prod.id) > 0
+                  ? `En carrito (${carrito.cantidadDeProducto(prod.id)}) ➕`
+                  : 'Agregar al carrito 🛒' }}
+              </button>
+
+            </div>
+          </div>
+
+          <!-- 📄 PAGINACIÓN -->
+          <PaginacionNav
+            :meta="resultado.meta"
+            @cambio-pagina="cambiarPagina"
+          />
+
+        </div>
+
+        <div v-else class="no-results">
+          Ningún artículo de papelería coincide con el criterio seleccionado.
+        </div>
+
+      </main>
+
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import axios from 'axios'
+
+import { useFiltros } from '../composables/useFiltros'
 import { useCarritoStore } from '../stores/carrito'
+
 import CartIcon from '../components/CartIcon.vue'
+import FiltrosPanel from '../components/FiltrosPanel.vue'
+import PaginacionNav from '../components/PaginacionNav.vue'
 
-const categorias = ref([])
-const categoriaActiva = ref(null)
-const productos = ref([])
-const loading = ref(true)
+const route = useRoute()
 const carrito = useCarritoStore()
+const { filtros } = useFiltros()
 
-onMounted(async () => {
-  await cargarCategorias()
-  await cargarTodosLosProductos()
-})
+const resultado = ref({ data: [], meta: {} })
+const cargando = ref(false)
 
-const cargarCategorias = async () => {
-  try {
-    const res = await axios.get('/categorias')
-    categorias.value = res.data.data || res.data
-  } catch (error) {
-    console.error('Error cargando categorías:', error)
-  }
-}
-
-const cargarTodosLosProductos = async () => {
-  loading.value = true
-  categoriaActiva.value = null
+/* =========================
+   CARGA DE PRODUCTOS
+========================= */
+const cargarProductos = async () => {
+  cargando.value = true
 
   try {
-    const res = await axios.get('/productos')
-    productos.value = res.data.data || res.data
-  } catch (error) {
-    console.error(error)
-  } finally {
-    loading.value = false
-  }
-}
+    const res = await axios.get('/productos', {
+      params: {
+        busqueda: filtros.busqueda,
+        categoria_id: filtros.categoria_id,
+        precio_min: filtros.precio_min,
+        precio_max: filtros.precio_max,
+        orden: filtros.orden,
+        page: filtros.pagina,
+      }
+    })
 
-const filtrarPorCategoria = async (cat) => {
-  loading.value = true
-  categoriaActiva.value = cat
+    resultado.value = res.data
 
-  try {
-    const res = await axios.get(`/categorias/${cat.id}/productos`)
-    productos.value = res.data.data || res.data
   } catch (error) {
     console.error(error)
+
   } finally {
-    loading.value = false
+    cargando.value = false
   }
 }
+
+/* =========================
+   PAGINACIÓN
+========================= */
+const cambiarPagina = (nuevaPagina) => {
+  filtros.pagina = nuevaPagina
+}
+
+/* =========================
+   SINCRONIZAR URL
+========================= */
+watch(() => route.query, () => {
+
+  filtros.busqueda = route.query.busqueda || ''
+  filtros.categoria_id = route.query.categoria || ''
+  filtros.precio_min = route.query.min || ''
+  filtros.precio_max = route.query.max || ''
+  filtros.orden = route.query.orden || 'nombre'
+  filtros.pagina = Number(route.query.p) || 1
+
+  cargarProductos()
+
+}, { immediate: true })
 </script>
 
 <style scoped>
-.container { max-width: 950px; margin: 30px auto; font-family: sans-serif; }
-.header-catalogo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
-.back-link { text-decoration: none; color: #6c757d; font-weight: bold; }
+.container-full {
+  max-width: 1200px;
+  margin: 30px auto;
+  font-family: sans-serif;
+  padding: 0 15px;
+}
 
-.tabs-container {
+.header-catalogo {
   display: flex;
-  gap: 10px;
-  margin-bottom: 25px;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
 }
 
-.tab-btn {
-  background: #f1f3f5;
-  border: 1px solid #dee2e6;
-  padding: 10px 16px;
-  border-radius: 20px;
-  cursor: pointer;
+.back-link {
+  text-decoration: none;
+  color: #6c757d;
   font-weight: bold;
-  font-size: 0.9rem;
-  transition: all 0.2s;
 }
 
-.tab-btn:hover { background: #e9ecef; }
-.tab-btn.active {
-  background: #007bff;
-  color: white;
-  border-color: #007bff;
+.layout-catalogo {
+  display: flex;
+  gap: 30px;
+  margin-top: 20px;
 }
 
-.grid {
+/* 🧭 filtros */
+.col-filtros {
+  width: 25%;
+  min-width: 260px;
+}
+
+/* 📦 productos */
+.col-productos {
+  width: 75%;
+}
+
+.grid-productos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 20px;
 }
 
 .card-producto {
   border: 1px solid #eee;
-  padding: 20px;
+  padding: 15px;
   border-radius: 8px;
-  box-shadow: 0 2px 5px rgba(0,0,0,0.05);
   background: white;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.02);
 }
 
 .producto-imagen {
   width: 100%;
-  height: 160px;
+  height: 140px;
   object-fit: cover;
-  border-radius: 6px;
+  border-radius: 4px;
 }
 
 .footer-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  margin-top: auto;
 }
 
 .precio {
   font-weight: bold;
   color: #28a745;
-  font-size: 1.2rem;
 }
 
 .btn-detalle {
   background: #6c757d;
   color: white;
   text-decoration: none;
-  padding: 6px 12px;
+  padding: 4px 8px;
   border-radius: 4px;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
 }
 
 .btn-carrito {
   background: #28a745;
   color: white;
   border: none;
-  padding: 10px;
-  border-radius: 5px;
+  padding: 8px;
+  border-radius: 4px;
   font-weight: bold;
   cursor: pointer;
-  width: 100%;
 }
 
-.spinner, .no-results {
+.loading,
+.no-results {
   text-align: center;
-  margin-top: 40px;
-  color: #6c757d;
   font-style: italic;
+  margin-top: 50px;
+  color: #6c757d;
 }
 </style>
