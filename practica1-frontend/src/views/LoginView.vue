@@ -15,17 +15,21 @@
         {{ loading ? 'Cargando...' : 'Ingresar' }}
       </button>
     </form>
-    <p>¿No tienes cuenta? <router-link to="/register">Regístrate aquí</router-link></p>
+    <p style="text-align: center; margin-top: 10px;">
+      <router-link to="/">Volver al Inicio</router-link> | 
+      <router-link to="/register">Regístrate</router-link>
+    </p>
   </div>
 </template>
 
 <script setup>
 import { ref } from 'vue'
 import { useAuthStore } from '../stores/auth'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 
 const auth = useAuthStore()
 const router = useRouter()
+const route = useRoute()
 
 const form = ref({ email: '', password: '' })
 const loading = ref(false)
@@ -36,7 +40,9 @@ const handleLogin = async () => {
   error.value = ''
   try {
     await auth.login(form.value)
-    router.push('/dashboard')
+    // Redirección post-login inteligente
+    const redirectTo = route.query.redirect || '/admin'
+    router.push(redirectTo)
   } catch (err) {
     error.value = err.response?.data?.message || 'Credenciales inválidas.'
   } finally {
