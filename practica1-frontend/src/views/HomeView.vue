@@ -33,9 +33,11 @@ const loading = ref(true)
 onMounted(async () => {
   try {
     const res = await axios.get('/productos')
-    productos.value = res.data
+    // Soportamos si la API viene paginada (.data.data) o como array plano (.data)
+    productos.value = res.data.data || res.data || []
   } catch (error) {
     console.error("Error cargando novedades", error)
+    productos.value = []
   } finally {
     loading.value = false
   }
