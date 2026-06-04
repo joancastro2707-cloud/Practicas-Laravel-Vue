@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Producto; // Importamos el modelo para que no marque error
 use Illuminate\Http\Request;
 
 class ProductoController extends Controller
@@ -11,7 +12,8 @@ class ProductoController extends Controller
      */
     public function index()
     {
-        //
+        // 🛍️ Trae todos los productos de la base de datos y los devuelve como JSON
+        return response()->json(Producto::all(), 200);
     }
 
     /**
@@ -19,7 +21,15 @@ class ProductoController extends Controller
      */
     public function store(Request $request)
     {
-        //
+        // Validación para el panel de administración
+        $request->validate([
+            'nombre' => 'required|string|max:255',
+            'precio' => 'required|numeric|min:0',
+            'stock' => 'required|integer|min:0',
+        ]);
+
+        $producto = Producto::create($request->all());
+        return response()->json($producto, 201);
     }
 
     /**
@@ -27,7 +37,11 @@ class ProductoController extends Controller
      */
     public function show(string $id)
     {
-        //
+        $producto = Producto::find($id);
+        if (!$producto) {
+            return response()->json(['message' => 'Producto no encontrado'], 404);
+        }
+        return response()->json($producto, 200);
     }
 
     /**
@@ -35,7 +49,19 @@ class ProductoController extends Controller
      */
     public function update(Request $request, string $id)
     {
-        //
+        $producto = Producto::find($id);
+        if (!$producto) {
+            return response()->json(['message' => 'Producto no encontrado'], 404);
+        }
+
+        $request->validate([
+            'nombre' => 'required|string|max:255',
+            'precio' => 'required|numeric|min:0',
+            'stock' => 'required|integer|min:0',
+        ]);
+
+        $producto->update($request->all());
+        return response()->json($producto, 200);
     }
 
     /**
@@ -43,6 +69,12 @@ class ProductoController extends Controller
      */
     public function destroy(string $id)
     {
-        //
+        $producto = Producto::find($id);
+        if (!$producto) {
+            return response()->json(['message' => 'Producto no encontrado'], 404);
+        }
+
+        $producto->delete();
+        return response()->json(['message' => 'Producto eliminado correctamente'], 200);
     }
 }
