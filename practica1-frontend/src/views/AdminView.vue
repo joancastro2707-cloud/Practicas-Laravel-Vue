@@ -10,7 +10,9 @@
     <!-- Formulario de Alta -->
     <div class="card-form">
       <h3>Agregar Nuevo Producto</h3>
+
       <form @submit.prevent="guardarProducto">
+
         <div class="form-group">
           <label>Nombre del Artículo:</label>
           <input v-model="form.nombre" type="text" placeholder="Ej. Cuaderno Scribe Italiano" />
@@ -26,10 +28,22 @@
           <textarea v-model="form.descripcion" placeholder="Detalles del artículo..."></textarea>
         </div>
 
-        <!-- Vista previa multimedia -->
+        <!-- 🆕 SELECTOR DE CATEGORÍAS -->
+        <div class="form-group">
+          <label>Categoría del Artículo:</label>
+          <select v-model="form.categoria_id">
+            <option value="">Sin categoría asignada</option>
+            <option v-for="cat in categorias" :key="cat.id" :value="cat.id">
+              {{ cat.nombre }}
+            </option>
+          </select>
+        </div>
+
+        <!-- Imagen -->
         <div class="form-group">
           <label>Imagen del Producto:</label>
           <input type="file" accept="image/*" @change="onImageChange" />
+
           <div v-if="preview" class="image-preview">
             <p>Vista previa:</p>
             <img :src="preview" alt="Preview" />
@@ -37,7 +51,7 @@
         </div>
 
         <button type="submit" :disabled="loading" class="btn-submit">
-          <span v-if="loading">Guardando artículo... ⏳</span> <!-- Loading spinner -->
+          <span v-if="loading">Guardando artículo... ⏳</span>
           <span v-else>Guardar Producto 💾</span>
         </button>
       </form>
@@ -46,59 +60,97 @@
 </template>
 
 <script setup>
-import { reactive, ref } from 'vue'
+import { reactive, ref, onMounted } from 'vue'
 import axios from 'axios'
 
-const form = reactive({ nombre: '', precio: '', descripcion: '' })
+/* =========================
+   VARIABLES REACTIVAS
+========================= */
+const categorias = ref([])
+
+const form = reactive({
+  nombre: '',
+  precio: '',
+  descripcion: '',
+  categoria_id: ''
+})
+
 const imagen = ref(null)
 const preview = ref(null)
 const loading = ref(false)
 const alert = reactive({ message: '', type: '' })
 
+/* =========================
+   CARGAR CATEGORÍAS
+========================= */
+onMounted(async () => {
+  try {
+    const res = await axios.get('/categorias')
+    categorias.value = res.data.data || res.data
+  } catch (error) {
+    console.error('Error cargando categorías:', error)
+  }
+})
+
+/* =========================
+   IMAGEN
+========================= */
 const onImageChange = (e) => {
   const file = e.target.files[0]
   if (!file) return
   imagen.value = file
-  preview.value = URL.createObjectURL(file) // Genera URL temporal para el cliente
+  preview.value = URL.createObjectURL(file)
 }
 
+/* =========================
+   ALERTAS
+========================= */
 const triggerAlert = (msg, type) => {
   alert.message = msg
   alert.type = type
-  setTimeout(() => { alert.message = '' }, 4000) // Auto-cierre en 4 segundos
+  setTimeout(() => { alert.message = '' }, 4000)
 }
 
+/* =========================
+   GUARDAR PRODUCTO
+========================= */
 const guardarProducto = async () => {
-  // 1. Validación en Frontend
+
   if (!form.nombre.trim() || !form.precio) {
     triggerAlert('Por favor, rellene los campos obligatorios (Nombre y Precio).', 'error')
     return
   }
 
   loading.value = true
-  
-  // 2. Construcción de FormData para binarios
+
   const fd = new FormData()
   fd.append('nombre', form.nombre)
   fd.append('precio', form.precio)
   fd.append('descripcion', form.descripcion)
+
+  // 🆕 categoría
+  fd.append('categoria_id', form.categoria_id)
+
   if (imagen.value) {
     fd.append('imagen', imagen.value)
   }
 
   try {
     await axios.post('/productos', fd, {
-      headers: { 'Content-Type': 'multipart/form-data' } // Header requerido por Laravel
+      headers: { 'Content-Type': 'multipart/form-data' }
     })
-    
+
     triggerAlert('¡Artículo de papelería guardado exitosamente!', 'success')
-    
-    // Resetear formulario
+
+    // reset form
     form.nombre = ''
     form.precio = ''
     form.descripcion = ''
+    form.categoria_id = ''
+
     imagen.value = null
     preview.value = null
+
   } catch (error) {
     console.error(error)
     triggerAlert('Hubo un fallo al intentar subir el producto al servidor.', 'error')
@@ -112,7 +164,12 @@ const guardarProducto = async () => {
 .admin-container { max-width: 600px; margin: 30px auto; font-family: sans-serif; padding: 0 15px; }
 .card-form { background: #fdfdfd; border: 1px solid #e3e3e3; padding: 25px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); }
 .form-group { margin-bottom: 15px; display: flex; flex-direction: column; gap: 5px; }
-.form-group input, .form-group textarea { padding: 10px; border: 1px solid #ccc; border-radius: 4px; font-size: 1rem; }
+.form-group input, .form-group textarea, .form-group select {
+  padding: 10px;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 1rem;
+}
 .image-preview img { max-width: 100%; max-height: 150px; border-radius: 6px; margin-top: 5px; border: 1px solid #ddd; }
 .btn-submit { background: #007bff; color: white; border: none; padding: 12px; font-size: 1rem; font-weight: bold; border-radius: 4px; cursor: pointer; width: 100%; }
 .btn-submit:disabled { background: #a0c4ff; cursor: not-allowed; }

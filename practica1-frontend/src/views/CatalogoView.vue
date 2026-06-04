@@ -4,24 +4,39 @@
       <router-link to="/" class="back-link">← Volver al Inicio</router-link>
       <CartIcon />
     </div>
+    
+    <h2>Nuestro Catálogo de Papelería</h2>
 
-    <h2>Nuestro Catálogo</h2>
+    <!-- 🧭 Tabs de categorías -->
+    <div class="tabs-container">
+      <button 
+        :class="['tab-btn', { active: !categoriaActiva }]" 
+        @click="cargarTodosLosProductos"
+      >
+        🌟 Todos los Artículos
+      </button>
 
-    <div class="search-box">
-      <input type="text" v-model="busqueda" placeholder="Buscar producto por nombre..." />
+      <button 
+        v-for="cat in categorias" 
+        :key="cat.id"
+        :class="['tab-btn', { active: categoriaActiva?.id === cat.id }]"
+        @click="filtrarPorCategoria(cat)"
+      >
+        📁 {{ cat.nombre }}
+      </button>
     </div>
 
-    <div v-if="loading">Cargando catálogo de productos...</div>
+    <div v-if="loading" class="spinner">
+      Cargando catálogo... ⏳
+    </div>
 
-    <div class="grid" v-else-if="productosFiltrados.length > 0">
-      <div v-for="prod in productosFiltrados" :key="prod.id" class="card-producto">
+    <div class="grid" v-else-if="productos.length > 0">
+      <div v-for="prod in productos" :key="prod.id" class="card-producto">
         
-        <!-- Img dinámica con fallback -->
         <img 
           :src="prod.imagen_url || 'https://placehold.co/300x200?text=Papeleria'" 
           :alt="prod.nombre" 
           class="producto-imagen"
-          @error="e => e.target.src = 'https://placehold.co/300x200?text=Papeleria'"
         />
 
         <h3>{{ prod.nombre }}</h3>
@@ -29,7 +44,9 @@
 
         <div class="footer-card">
           <span class="precio">${{ prod.precio }}</span>
-          <router-link :to="'/catalogo/' + prod.id" class="btn-detalle">Ver Detalle</router-link>
+          <router-link :to="'/catalogo/' + prod.id" class="btn-detalle">
+            Ver Detalle
+          </router-link>
         </div>
 
         <button class="btn-carrito" @click="carrito.agregar(prod)">
@@ -44,62 +61,156 @@
     </div>
 
     <div v-else class="no-results">
-      No se encontraron productos que coincidan con tu búsqueda.
+      No hay productos disponibles en esta categoría actualmente.
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted } from 'vue'
 import axios from 'axios'
 import { useCarritoStore } from '../stores/carrito'
 import CartIcon from '../components/CartIcon.vue'
 
+const categorias = ref([])
+const categoriaActiva = ref(null)
 const productos = ref([])
-const busqueda = ref('')
 const loading = ref(true)
 const carrito = useCarritoStore()
 
 onMounted(async () => {
+  await cargarCategorias()
+  await cargarTodosLosProductos()
+})
+
+const cargarCategorias = async () => {
+  try {
+    const res = await axios.get('/categorias')
+    categorias.value = res.data.data || res.data
+  } catch (error) {
+    console.error('Error cargando categorías:', error)
+  }
+}
+
+const cargarTodosLosProductos = async () => {
+  loading.value = true
+  categoriaActiva.value = null
+
   try {
     const res = await axios.get('/productos')
-    if (Array.isArray(res.data)) {
-      productos.value = res.data
-    }
+    productos.value = res.data.data || res.data
   } catch (error) {
     console.error(error)
   } finally {
     loading.value = false
   }
-})
+}
 
-const productosFiltrados = computed(() => {
-  if (!Array.isArray(productos.value)) return []
-  return productos.value.filter(p =>
-    p.nombre && p.nombre.toLowerCase().includes(busqueda.value.toLowerCase())
-  )
-})
+const filtrarPorCategoria = async (cat) => {
+  loading.value = true
+  categoriaActiva.value = cat
+
+  try {
+    const res = await axios.get(`/categorias/${cat.id}/productos`)
+    productos.value = res.data.data || res.data
+  } catch (error) {
+    console.error(error)
+  } finally {
+    loading.value = false
+  }
+}
 </script>
 
 <style scoped>
-.container { max-width: 900px; margin: 30px auto; font-family: sans-serif; }
-.header-catalogo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.container { max-width: 950px; margin: 30px auto; font-family: sans-serif; }
+.header-catalogo { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
 .back-link { text-decoration: none; color: #6c757d; font-weight: bold; }
-.search-box input { width: 100%; padding: 12px; margin: 15px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 1rem; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
-.card-producto { border: 1px solid #eee; padding: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); background: white; display: flex; flex-direction: column; gap: 12px; }
-.footer-card { display: flex; justify-content: space-between; align-items: center; }
-.precio { font-weight: bold; color: #28a745; font-size: 1.2rem; }
-.btn-detalle { background: #6c757d; color: white; text-decoration: none; padding: 6px 12px; border-radius: 4px; font-size: 0.9rem; }
-.btn-carrito { background: #28a745; color: white; border: none; padding: 10px; border-radius: 5px; font-weight: bold; cursor: pointer; width: 100%; transition: background 0.2s; }
-.btn-carrito:hover { background: #218838; }
-.no-results { text-align: center; margin-top: 30px; color: #6c757d; font-style: italic; }
+
+.tabs-container {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 25px;
+  flex-wrap: wrap;
+}
+
+.tab-btn {
+  background: #f1f3f5;
+  border: 1px solid #dee2e6;
+  padding: 10px 16px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-weight: bold;
+  font-size: 0.9rem;
+  transition: all 0.2s;
+}
+
+.tab-btn:hover { background: #e9ecef; }
+.tab-btn.active {
+  background: #007bff;
+  color: white;
+  border-color: #007bff;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.card-producto {
+  border: 1px solid #eee;
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.05);
+  background: white;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
 
 .producto-imagen {
   width: 100%;
-  height: 180px;
+  height: 160px;
   object-fit: cover;
-  border-radius: 6px 6px 0 0;
-  margin-bottom: 10px;
+  border-radius: 6px;
+}
+
+.footer-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.precio {
+  font-weight: bold;
+  color: #28a745;
+  font-size: 1.2rem;
+}
+
+.btn-detalle {
+  background: #6c757d;
+  color: white;
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 4px;
+  font-size: 0.9rem;
+}
+
+.btn-carrito {
+  background: #28a745;
+  color: white;
+  border: none;
+  padding: 10px;
+  border-radius: 5px;
+  font-weight: bold;
+  cursor: pointer;
+  width: 100%;
+}
+
+.spinner, .no-results {
+  text-align: center;
+  margin-top: 40px;
+  color: #6c757d;
+  font-style: italic;
 }
 </style>
