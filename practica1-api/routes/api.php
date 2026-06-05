@@ -1,55 +1,67 @@
 <?php
 
+use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\PedidoController;
-use Illuminate\Support\Facades\Route;
-
-// 🌎 RUTAS PÚBLICAS (No piden token)
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
-
-Route::get('/productos', [ProductoController::class, 'index']);
-Route::get('/productos/{id}', [ProductoController::class, 'show']);
-
-// 📂 RUTAS DE CATEGORÍAS
-Route::apiResource('categorias', CategoriaController::class);
-Route::get('categorias/{categoria}/productos', [CategoriaController::class, 'productos']);
-
-// 🔒 RUTAS PROTEGIDAS POR SANCTUM
-Route::middleware('auth:sanctum')->group(function () {
-
-    // Autenticación
-    Route::post('/logout', [AuthController::class, 'logout']);
-    Route::get('/me', [AuthController::class, 'me']);
-
-    // Productos
-    Route::post('/productos', [ProductoController::class, 'store']);
-    Route::put('/productos/{id}', [ProductoController::class, 'update']);
-    Route::delete('/productos/{id}', [ProductoController::class, 'destroy']);
-
-    // 📦 Pedidos
-    Route::post('/pedidos', [PedidoController::class, 'store']);
-    Route::get('/pedidos/{id}', [PedidoController::class, 'show']);
-});
-
-
-
-
+use App\Http\Controllers\Api\V2\ProductoController as V2ProductoController;
 use App\Models\Pedido;
 use App\Jobs\EnviarConfirmacionPedido;
 
+// ─────────────────────────────────────────────────────────────
+// API V1 (Versión estable)
+// ─────────────────────────────────────────────────────────────
+Route::prefix('v1')->name('v1.')->group(function () {
+
+    //  Rutas públicas
+    Route::post('/register', [AuthController::class, 'register']);
+    Route::post('/login', [AuthController::class, 'login']);
+
+    //  Rutas protegidas
+    Route::middleware('auth:sanctum')->group(function () {
+
+        // Autenticación
+        Route::post('/logout', [AuthController::class, 'logout']);
+        Route::get('/me', [AuthController::class, 'me']);
+
+        // Productos
+        Route::apiResource('productos', ProductoController::class);
+
+        // Categorías
+        Route::apiResource('categorias', CategoriaController::class);
+        Route::get('categorias/{categoria}/productos', [CategoriaController::class, 'productos']);
+
+        // Pedidos
+        Route::apiResource('pedidos', PedidoController::class);
+    });
+});
+
+// ─────────────────────────────────────────────────────────────
+// API V2 (Nueva versión)
+// ─────────────────────────────────────────────────────────────
+Route::prefix('v2')->name('v2.')->group(function () {
+
+    Route::middleware('auth:sanctum')->group(function () {
+
+        // Productos con nuevas funcionalidades
+        Route::apiResource('productos', V2ProductoController::class);
+    });
+});
+
+// ─────────────────────────────────────────────────────────────
+// Ruta de prueba para colas (Práctica 11)
+// ─────────────────────────────────────────────────────────────
 Route::get('/test-queue', function () {
-    // 1. Buscamos el primer pedido que exista o creamos uno de prueba rápido
+
     $pedido = Pedido::first() ?? Pedido::create([
         'user_id' => 1,
-        'total' => 150.00,
-        'estado' => 'procesando'
+        'total'   => 150.00,
+        'estado'  => 'procesando'
     ]);
 
-    // 2. Despachamos el Job con los 5 segundos de retraso tal como pide la práctica
-    EnviarConfirmacionPedido::dispatch($pedido)->delay(now()->addSeconds(5));
+    EnviarConfirmacionPedido::dispatch($pedido)
+        ->delay(now()->addSeconds(5));
 
     return "¡Pedido mandado a la cola con éxito! Revisa la terminal en 5 segundos.";
 });

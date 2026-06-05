@@ -6,6 +6,20 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Facades\Gate;
 use App\Models\User;
 
+/**
+ * @OA\Info(
+ * version="1.0.0",
+ * title="Mi Tienda Online API",
+ * description="API REST para la gestión de la papelería - Vue.js + Laravel",
+ * @OA\Contact(email="admin@tienda.com")
+ * )
+ * @OA\SecurityScheme(
+ * securityScheme="bearerAuth",
+ * type="http",
+ * scheme="bearer",
+ * bearerFormat="sanctum-token"
+ * )
+ */
 class AppServiceProvider extends ServiceProvider
 {
     /**
