@@ -5,21 +5,21 @@ namespace App\Http\Controllers;
 use App\Models\Producto;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\Gate; // 🌟 IMPORTANTE: Añadimos la fachada Gate para los permisos
+use Illuminate\Support\Facades\Gate;
 use App\Http\Resources\ProductoResource;
 
-// 🆕 Requests
+// Requests
 use App\Http\Requests\StoreProductoRequest;
 use App\Http\Requests\UpdateProductoRequest;
 
 class ProductoController extends Controller
 {
     /**
-     * 🔍 LISTADO
+     * 📋 LISTADO
      */
     public function index(Request $request)
     {
-        $productos = Producto::with('categoria')
+        $productos = Producto::with(['categoria'])
             ->buscar($request->busqueda)
             ->deCategoria($request->categoria_id)
             ->rangoPrecio($request->precio_min, $request->precio_max);
@@ -47,7 +47,6 @@ class ProductoController extends Controller
      */
     public function store(StoreProductoRequest $request)
     {
-        // 🌟 CORRECCIÓN: Usamos Gate::authorize en vez de $this->authorize
         Gate::authorize('create', Producto::class);
 
         $data = $request->validated();
@@ -66,7 +65,7 @@ class ProductoController extends Controller
      */
     public function show(string $id)
     {
-        $producto = Producto::with('categoria')->find($id);
+        $producto = Producto::with(['categoria'])->find($id);
 
         if (!$producto) {
             return response()->json([
@@ -86,7 +85,10 @@ class ProductoController extends Controller
 
         if ($request->hasFile('imagen')) {
 
-            if ($producto->imagen && Storage::disk('public')->exists($producto->imagen)) {
+            if (
+                $producto->imagen &&
+                Storage::disk('public')->exists($producto->imagen)
+            ) {
                 Storage::disk('public')->delete($producto->imagen);
             }
 
@@ -103,10 +105,12 @@ class ProductoController extends Controller
      */
     public function destroy(Producto $producto)
     {
-        // 🌟 CORRECCIÓN: Usamos Gate::authorize en vez de $this->authorize
         Gate::authorize('delete', $producto);
 
-        if ($producto->imagen && Storage::disk('public')->exists($producto->imagen)) {
+        if (
+            $producto->imagen &&
+            Storage::disk('public')->exists($producto->imagen)
+        ) {
             Storage::disk('public')->delete($producto->imagen);
         }
 
